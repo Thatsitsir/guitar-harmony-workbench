@@ -1,3 +1,4 @@
+import { t, type Translation } from './i18n.ts';
 import { ChordType, Interval, Note } from 'tonal';
 
 export const pitchNames = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -13,6 +14,15 @@ export const pitchMask = (notes: number[]) => notes.reduce((mask, note) => mask 
 
 export type Family = '三和弦' | '挂留与加音' | '六和弦' | '七和弦' | '延伸和弦' | '变化和弦';
 export const families: Family[] = ['三和弦', '七和弦', '挂留与加音', '六和弦', '延伸和弦', '变化和弦'];
+const familyNames: Record<Family, string> = {
+  三和弦: 'Triads',
+  七和弦: 'Seventh chords',
+  挂留与加音: 'Suspended and added-tone chords',
+  六和弦: 'Sixth chords',
+  延伸和弦: 'Extended chords',
+  变化和弦: 'Altered chords',
+};
+export const familyLabel = (family: Family) => t(family, familyNames[family]);
 export interface Tone {
   interval: string;
   degree: string;
@@ -202,17 +212,17 @@ export function parseChord(symbol: string): Chord | null {
 
 export const majorSteps = [0, 2, 4, 5, 7, 9, 11];
 const rotate = (pattern: number[], index: number) => pattern.map((_, offset) => chroma(pattern[(index + offset) % 7] - pattern[index]));
-const modeFamily = (pattern: number[], ids: string[], labels: string[], short: number) => ids.map((id, index) => ({
-  id, label: labels[index], steps: rotate(pattern, index), prior: index === 0 ? 0 : short,
+const modeFamily = (pattern: number[], ids: string[], labels: Translation[], short: number) => ids.map((id, index) => ({
+  id, get label() { return t(...labels[index]); }, steps: rotate(pattern, index), prior: index === 0 ? 0 : short,
 }));
 
 export const modes = [
   ...modeFamily(majorSteps, ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'minor', 'locrian'],
-    ['大调 / Ionian', '多利亚 / Dorian', '弗里几亚 / Phrygian', '利底亚 / Lydian', '混合利底亚 / Mixolydian', '自然小调 / Aeolian', '洛克里亚 / Locrian'], 1),
+    [['大调', 'Major'], ['多利亚', 'Dorian'], ['弗里几亚', 'Phrygian'], ['利底亚', 'Lydian'], ['混合利底亚', 'Mixolydian'], ['自然小调', 'Natural minor'], ['洛克里亚', 'Locrian']], 1),
   ...modeFamily([0, 2, 3, 5, 7, 8, 11], ['harmonic-minor', 'locrian6', 'ionian-aug', 'dorian-sharp4', 'phrygian-dominant', 'lydian-sharp2', 'super-locrian-bb7'],
-    ['和声小调', '洛克里亚 ♮6', '伊奥尼亚 ♯5', '多利亚 ♯4', '弗里几亚属音', '利底亚 ♯2', '超洛克里亚 ♭♭7'], 3),
+    [['和声小调', 'Harmonic minor'], ['洛克里亚 ♮6', 'Locrian ♮6'], ['伊奥尼亚 ♯5', 'Ionian ♯5'], ['多利亚 ♯4', 'Dorian ♯4'], ['弗里几亚属音', 'Phrygian dominant'], ['利底亚 ♯2', 'Lydian ♯2'], ['超洛克里亚 ♭♭7', 'Super Locrian ♭♭7']], 3),
   ...modeFamily([0, 2, 3, 5, 7, 9, 11], ['melodic-minor', 'dorian-b2', 'lydian-aug', 'lydian-dominant', 'mixolydian-b6', 'locrian-natural2', 'altered'],
-    ['爵士旋律小调', '多利亚 ♭2', '利底亚 ♯5', '利底亚属音', '混合利底亚 ♭6', '洛克里亚 ♮2', '变化音阶 / Altered'], 3),
+    [['爵士旋律小调', 'Jazz melodic minor'], ['多利亚 ♭2', 'Dorian ♭2'], ['利底亚 ♯5', 'Lydian ♯5'], ['利底亚属音', 'Lydian dominant'], ['混合利底亚 ♭6', 'Mixolydian ♭6'], ['洛克里亚 ♮2', 'Locrian ♮2'], ['变化音阶', 'Altered']], 3),
 ];
 modes.find((mode) => mode.id === 'minor')!.prior = 0;
 
@@ -221,7 +231,7 @@ export function modeOf(id: string) {
 }
 
 export function keyLabel(key: Key) {
-  return pretty(key.tonic) + ' ' + modeOf(key.mode).label.split(' / ')[0];
+  return pretty(key.tonic) + ' ' + modeOf(key.mode).label;
 }
 
 export function scaleNotes(key: Key) {
@@ -269,6 +279,14 @@ export interface Candidate {
   reason: string;
 }
 
+const matchNames: Record<Candidate['match'], string> = {
+  完整: 'Exact match',
+  省音: 'Omitted tones',
+  额外低音: 'Extra bass note',
+  省音及额外低音: 'Omitted tones and extra bass',
+};
+export const matchLabel = (match: Candidate['match']) => t(match, matchNames[match]);
+
 export function identify(notes: number[], key: Key | null): Candidate[] {
   const played = pitchMask(notes);
   if (new Set(notes.map(chroma)).size < 2) return [];
@@ -287,9 +305,9 @@ export function identify(notes: number[], key: Key | null): Candidate[] {
       const rank = match === '完整' ? 100 : match === '省音' ? 65 : match === '额外低音' ? 45 : 25;
       const score = rank - missing.length * 4 + (formula.common ? 7 : 0) + (root === bass ? 4 : 0) +
         (key && !(chord.mask & ~scale) ? 5 : 0) + (key && root === pitch(key.tonic) ? 1 : 0);
-      const reason = [match === '完整' ? '全部选音均匹配' : '', missing.length ? '省略 ' + missing.map((tone) => tone.degree).join('、') : '',
-        extras ? pitchNames[bass] + ' 是额外低音' : root === bass ? '低音是根音' : '最低音为 ' + spellTone(chord, bass),
-        key && !(chord.mask & ~scale) ? '和弦音在当前调式内' : ''].filter(Boolean).join(' · ');
+      const reason = [match === '完整' ? t('全部选音均匹配', 'All selected notes match') : '', missing.length ? t('省略 ', 'Omitted: ') + missing.map((tone) => tone.degree).join(t('、', ', ')) : '',
+        extras ? pitchNames[bass] + t(' 是额外低音', ' is an extra bass note') : root === bass ? t('低音是根音', 'The root is in the bass') : t('最低音为 ', 'Lowest note: ') + spellTone(chord, bass),
+        key && !(chord.mask & ~scale) ? t('和弦音在当前调式内', 'The chord tones fit the current mode') : ''].filter(Boolean).join(' · ');
       result.push({ chord, match, missing, score, reason });
     }
   }

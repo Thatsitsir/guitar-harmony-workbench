@@ -1,21 +1,24 @@
+import { setLanguage, staticTranslations, t, type Language } from './i18n.ts';
 import './app.css';
 import { GuitarAudio } from './audio.ts';
 import { analyzeProgression, guideMotion, namedPlayback, normalizeKeyTonic, rankKeyCandidates, sharedTones, type KeyResult } from './harmony.ts';
 import { progressionPrompt, summarizeProgression } from './progression-detail.ts';
 import { meters, rhythmNotation, rhythms, rhythmTiming, type Meter } from './practice.ts';
 import { loadState, saveState, type ProgressEntry } from './state.ts';
-import { ascii, catalog, chordAtDegree, chroma, families, frettedNotes, identify, keyLabel, makeChord, midiOf, modes, noteName, parseChord, pitch, pitchNames, pretty, scaleNotes, spellTone, standardTuning, type Candidate, type Chord, type Key } from './theory.ts';
-import { button, candidateList, chordDiagram, escapeHtml as h, formulaStrip, fretboard, harmonyDetail, option, scrollPicker, select, voicingList } from './view.ts';
+import { ascii, catalog, chordAtDegree, chroma, families, familyLabel, frettedNotes, identify, keyLabel, makeChord, matchLabel, midiOf, modes, noteName, parseChord, pitch, pitchNames, pretty, scaleNotes, spellTone, standardTuning, type Candidate, type Chord, type Key } from './theory.ts';
+import { button, candidateList, chordDiagram, escapeHtml as h, formulaStrip, fretboard, harmonyDetail, option, scrollPicker, select, stringLabel, voicingList } from './view.ts';
 import { representativeFingering, voicingSearch, type Frets, type SearchOptions, type Voicing } from './voicings.ts';
 
 const screens = {
-  identify: ['识别和弦', '点出你弹的音，查看和弦名称、构成音和调性解释。'],
-  explore: ['探索和弦', '按调内级数或根音与类型找按法，查看和弦音在指板上的位置。'],
-  progression: ['分析和弦进行', '输入或组合几个和弦，查看调性候选、级数和每一步的声响关系。'],
+  identify: () => [t('识别和弦', 'Identify chords'), t('点出你弹的音，查看和弦名称、构成音和调性解释。', 'Select the notes you play to see chord names, chord tones, and their relationship to a key.')],
+  explore: () => [t('探索和弦', 'Explore chords'), t('按调内级数或根音与类型找按法，查看和弦音在指板上的位置。', 'Find voicings by scale degree or by root and type, and see where chord tones lie on the fretboard.')],
+  progression: () => [t('分析和弦进行', 'Analyze progressions'), t('输入或组合几个和弦，查看调性候选、级数和每一步的声响关系。', 'Enter or build a chord progression to compare likely keys, Roman numerals, and how the chords connect.')],
 };
 type Screen = keyof typeof screens;
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const state = loadState();
+const renderStaticCopy = staticTranslations();
+setLanguage(state.language);
 const audio = new GuitarAudio();
 audio.setLevel(state.volume, state.muted);
 window.setTimeout(() => audio.warm(), 0);
@@ -55,7 +58,7 @@ let lastQuery = '';
 const filters: Omit<SearchOptions, 'tuning' | 'bassDegree'> = { from: 0, to: 24, position: null, rootString: null };
 let inversion = 'root';
 let draft = '';
-let progressError = '';
+let progressError: string[] | null = null;
 let playingIndex = -1;
 let timer: number | undefined;
 let clearedProgression: ProgressEntry[] | null = null;
@@ -73,7 +76,7 @@ function notice(message: string) {
 }
 
 function persist() {
-  if (!saveState(state)) notice('浏览器暂时无法保存草稿。本页仍可继续使用。');
+  if (!saveState(state)) notice(t('浏览器暂时无法保存草稿。本页仍可继续使用。', 'Your browser could not save preferences. You can keep using this page.'));
 }
 
 function updateProgressCount() {
@@ -85,10 +88,10 @@ function updateProgressCount() {
 function showAddFeedback(symbol: string) {
   lastAdded = symbol;
   updateProgressCount();
-  get('add-feedback').textContent = symbol + ' 已加入进行。当前共有 ' + state.selection.length + ' 个和弦。';
+  renderAddFeedback();
   const add = get('board-selection').querySelector<HTMLButtonElement>('[data-action="add-current"]');
   if (add) {
-    add.textContent = '✓ 已加入';
+    add.textContent = t('✓ 已加入', '✓ Added');
     add.classList.add('is-added');
   }
   window.clearTimeout(feedbackTimer);
@@ -97,10 +100,38 @@ function showAddFeedback(symbol: string) {
     get('add-feedback').textContent = '';
     const current = get('board-selection').querySelector<HTMLButtonElement>('[data-action="add-current"]');
     if (current) {
-      current.textContent = '加入进行';
+      current.textContent = t('加入进行', 'Add to progression');
       current.classList.remove('is-added');
     }
   }, 2800);
+}
+
+function renderAddFeedback() {
+  const count = state.selection.length;
+  get('add-feedback').textContent = lastAdded ?
+    t(`${lastAdded} 已加入进行。当前共有 ${count} 个和弦。`, `${lastAdded} added to the progression. Chords: ${count}.`) : '';
+}
+
+function renderLanguage() {
+  renderStaticCopy();
+  const button = get('language-button');
+  button.textContent = t('English', '中文');
+  button.lang = t('en', 'zh-CN');
+  renderBoardTools();
+}
+
+function switchLanguage() {
+  const editing = get<HTMLInputElement>('rename-chord');
+  state.language = state.language === 'en' ? 'zh-CN' : 'en';
+  setLanguage(state.language);
+  notice('');
+  persist();
+  renderLanguage();
+  updateIdentification(false);
+  renderAll();
+  const replacement = get<HTMLInputElement>('rename-chord');
+  if (editing && replacement) replacement.value = editing.value;
+  renderAddFeedback();
 }
 
 function currentKey(): Key | null {
@@ -132,8 +163,8 @@ function renderBoard(focus = false) {
   board.innerHTML = fretboard({ ...model, active: focusCell });
   get('board-readout').textContent = model.chord?.symbol ?? '';
   if (focus) cellAt(...focusCell)?.focus({ preventScroll: true });
-  const switches = [button('label-mode', '首调音名', { pressed: state.movableDo, className: 'quiet', aria: '首调音名' })];
-  if (screen === 'explore') switches.push(button('toggle-overlay', '显示所有和弦音', { disabled: !model.chord, pressed: showAllTones, className: 'quiet' }));
+  const switches = [button('label-mode', t('首调音名', 'Scale degrees'), { pressed: state.movableDo, className: 'quiet', aria: t('首调音名', 'Scale degrees') })];
+  if (screen === 'explore') switches.push(button('toggle-overlay', t('显示所有和弦音', 'Show all chord tones'), { disabled: !model.chord, pressed: showAllTones, className: 'quiet' }));
   get('board-voicing-nav').innerHTML = switches.join('');
   const notes = frettedNotes(model.picked, model.tuning);
   const chips = [...notes].sort((a, b) => a - b).map((midi) => {
@@ -146,35 +177,37 @@ function renderBoard(focus = false) {
   }).join('');
   const voicing = selectedVoicing();
   const chosen = screen === 'identify' ? !!model.chord : !!voicing;
-  const displayed = notes.length ? '<div class="chips" aria-label="已选音">' + chips + '</div>' :
-    status(screen === 'identify' ? '点击品格开始标记。' : model.chord ? '选择一张和弦图，在指板上查看对应按法。' : '先选择调内级数或和弦根音。');
+  const displayed = notes.length ? t('<div class="chips" aria-label="已选音">', '<div class="chips" aria-label="Selected notes">') + chips + '</div>' :
+    status(screen === 'identify' ? t('点击品格开始标记。', 'Tap a fret to select a note.') : model.chord ? t('选择一张和弦图，在指板上查看对应按法。', 'Choose a chord diagram to see the corresponding voicing.') : t('先选择调内级数或和弦根音。', 'Choose a scale degree or chord root first.'));
   const actions = [
-    screen === 'identify' ? button('clear-board', '清空', { disabled: !notes.length, className: 'quiet' }) : '',
-    button('strum', '扫弦', { disabled: !notes.length, className: 'quiet' }),
-    button('pick', '逐音试听', { disabled: !notes.length, className: 'quiet' }),
-    button('add-current', lastAdded ? '✓ 已加入' : '加入进行', { disabled: !chosen, className: lastAdded ? 'primary is-added' : 'primary' }),
+    screen === 'identify' ? button('clear-board', t('清空', 'Clear'), { disabled: !notes.length, className: 'quiet' }) : '',
+    button('strum', t('扫弦', 'Strum'), { disabled: !notes.length, className: 'quiet' }),
+    button('pick', t('逐音试听', 'Play note by note'), { disabled: !notes.length, className: 'quiet' }),
+    button('add-current', lastAdded ? t('✓ 已加入', '✓ Added') : t('加入进行', 'Add to progression'), { disabled: !chosen, className: lastAdded ? 'primary is-added' : 'primary' }),
   ].join('');
   get('board-selection').innerHTML = displayed + group(actions);
-  get('board-hint').textContent = model.solfege ? keyLabel(model.solfege) + '，1 = ' + pretty(model.solfege.tonic) :
-    state.movableDo ? '选定主音和调式后，指板会显示首调音级。' :
-    screen === 'identify' ? '每根弦可标记一个音，再点一次即可取消。' : '点击任意弦位可试听。';
+  get('board-hint').textContent = model.solfege ? keyLabel(model.solfege) + t('，1 = ', ', 1 = ') + pretty(model.solfege.tonic) :
+    state.movableDo ? t('选定主音和调式后，指板会显示首调音级。', 'Choose a tonic and mode to show movable scale degrees.') :
+    screen === 'identify' ? t('每根弦可标记一个音，再点一次即可取消。', 'Select one note per string. Tap it again to deselect.') : t('点击任意弦位可试听。', 'Tap any string and fret to hear the note.');
   get('overlay-legend').hidden = !model.overlay;
   get('outside-legend').hidden = !model.overlay || !keyHasOutsideTones(model.chord, model.key);
 }
 
-get('board-tools').innerHTML = '<div class="jump-group"><span class="jump-label">跳到品位</span>' +
-  [0, 5, 12, 17, 24].map((value) => button('jump', String(value), { value, aria: '跳到 ' + value + ' 品' })).join('') +
-  '</div><div class="legend" aria-label="指板图例">' +
-  '<span><i class="root-legend"></i>所选根音</span><span><i class="bass-legend"></i>最低音</span>' +
-  '<span><i class="root-bass-legend"></i>根音兼最低音</span><span><i class="tone-legend"></i>已选和弦音</span>' +
-  '<span><i class="other-legend"></i>待识别或额外音</span><span id="overlay-legend" hidden><i class="available-legend"></i>其他可用和弦音</span>' +
-  '<span id="outside-legend" hidden><i class="outside-legend"></i>调外和弦音</span></div>';
+function renderBoardTools() {
+  get('board-tools').innerHTML = t('<div class="jump-group"><span class="jump-label">跳到品位</span>', '<div class="jump-group"><span class="jump-label">Jump to fret</span>') +
+  [0, 5, 12, 17, 24].map((value) => button('jump', String(value), { value, aria: t('跳到 ', 'Jump to fret ') + value + t(' 品', '') })).join('') +
+  t('</div><div class="legend" aria-label="指板图例">', '</div><div class="legend" aria-label="Fretboard legend">') +
+  t('<span><i class="root-legend"></i>所选根音</span><span><i class="bass-legend"></i>最低音</span>', '<span><i class="root-legend"></i>Selected root</span><span><i class="bass-legend"></i>Bass note</span>') +
+  t('<span><i class="root-bass-legend"></i>根音兼最低音</span><span><i class="tone-legend"></i>已选和弦音</span>', '<span><i class="root-bass-legend"></i>Root and bass</span><span><i class="tone-legend"></i>Selected chord tone</span>') +
+  t('<span><i class="other-legend"></i>待识别或额外音</span><span id="overlay-legend" hidden><i class="available-legend"></i>其他可用和弦音</span>', '<span><i class="other-legend"></i>Unidentified or extra note</span><span id="overlay-legend" hidden><i class="available-legend"></i>Other chord tones</span>') +
+  t('<span id="outside-legend" hidden><i class="outside-legend"></i>调外和弦音</span></div>', '<span id="outside-legend" hidden><i class="outside-legend"></i>Out-of-key chord tone</span></div>');
+}
 
 const namedRoots = [...pitchNames.map(ascii), 'C#', 'D#', 'Gb', 'G#', 'A#', 'Cb', 'B#', 'E#', 'Fb'];
 const tonicOptions = (tonic: string | null, empty: string) => option('', empty, !tonic) +
   [...new Set(tonic ? [...namedRoots, tonic] : namedRoots)].map((choice) => option(choice, pretty(choice), choice === tonic)).join('');
-const modeOptions = (mode: string | null) => (!mode ? option('', '未指定', true) : '') +
-  modes.map((choice) => option(choice.id, choice.id === 'major' ? '自然大调' : choice.label, choice.id === mode)).join('');
+const modeOptions = (mode: string | null) => (!mode ? option('', t('未指定', 'Unspecified'), true) : '') +
+  modes.map((choice) => option(choice.id, choice.id === 'major' ? t('自然大调', 'Natural major') : choice.label, choice.id === mode)).join('');
 
 function keyHasOutsideTones(chord: Chord | null, key: Key | null) {
   if (!chord || !key) return false;
@@ -188,34 +221,34 @@ function renderKeyControls() {
   const section = get('shared-key');
   section.hidden = screen === 'progression';
   if (section.hidden) return;
-  section.innerHTML = '<h2 class="shared-key-heading">调性辅助</h2>' +
-    '<div class="context-selects">' + select('key-tonic', '主音', tonicOptions(tonic, '未指定')) + select('key-mode', '调式', modeOptions(mode), !tonic) + '</div>';
+  section.innerHTML = t('<h2 class="shared-key-heading">调性辅助</h2>', '<h2 class="shared-key-heading">Key context</h2>') +
+    '<div class="context-selects">' + select('key-tonic', t('主音', 'Tonic'), tonicOptions(tonic, t('未指定', 'Unspecified'))) + select('key-mode', t('调式', 'Mode'), modeOptions(mode), !tonic) + '</div>';
 }
 
 function renderExploreControls() {
   const key = currentKey();
   const scale = key ? scaleNotes(key) : [];
-  const scaleChoices = key ? '<optgroup label="当前调式的级数">' + scale.map((name, index) =>
-    option('degree:' + (index + 1), (index + 1) + ' 级 · ' + pretty(name), exploreSource === 'degree:' + (index + 1))).join('') + '</optgroup>' : '';
+  const scaleChoices = key ? t('<optgroup label="当前调式的级数">', '<optgroup label="Scale degrees in the current mode">') + scale.map((name, index) =>
+    option('degree:' + (index + 1), (index + 1) + t(' 级 · ', ' · ') + pretty(name), exploreSource === 'degree:' + (index + 1))).join('') + '</optgroup>' : '';
   const roots = [...new Set([...namedRoots, ...scale])];
-  const rootChoices = '<optgroup label="和弦根音">' + roots.map((root) => option('root:' + root, pretty(root), exploreSource === 'root:' + root)).join('') + '</optgroup>';
+  const rootChoices = t('<optgroup label="和弦根音">', '<optgroup label="Chord roots">') + roots.map((root) => option('root:' + root, pretty(root), exploreSource === 'root:' + root)).join('') + '</optgroup>';
   const currentRoot = explorationRoot();
   const degreeSource = exploreSource.startsWith('degree:');
-  const availableFamilies = (degreeSource ? ['调内叠置', ...families] : families)
-    .map((family) => option(family, family === '调内叠置' ? '调内三／七和弦' : family, exploreFamily === family)).join('');
+  const availableFamilies = (degreeSource ? option('调内叠置', t('调内三／七和弦', 'Diatonic triads and sevenths'), exploreFamily === '调内叠置') : '') +
+    families.map((family) => option(family, familyLabel(family), exploreFamily === family)).join('');
   const chordTypes = !currentRoot || !exploreFamily ? '' : exploreFamily === '调内叠置' ?
-    option('scale:3', '调内三和弦', exploreType === 'scale:3') + option('scale:4', '调内七和弦', exploreType === 'scale:4') : catalogOptions(currentRoot);
+    option('scale:3', t('调内三和弦', 'Diatonic triad'), exploreType === 'scale:3') + option('scale:4', t('调内七和弦', 'Diatonic seventh chord'), exploreType === 'scale:4') : catalogOptions(currentRoot);
   controls.innerHTML = '<div class="wrap-optional">' +
-    select('explore-source', '级数或根音', option('', '请选择', !exploreSource) + scaleChoices + rootChoices) +
-    select('explore-family', '和弦类别', option('', '请选择', !exploreFamily) + availableFamilies, !currentRoot) +
-    select('explore-type', '和弦类型', option('', '请选择', !exploreType) + chordTypes, !currentRoot || !exploreFamily) + '</div>' +
-    (!key ? '<p class="explore-guide">选定主音与调式后，还能按调内级数选择。</p>' : '');
+    select('explore-source', t('级数或根音', 'Scale degree or root'), option('', t('请选择', 'Choose'), !exploreSource) + scaleChoices + rootChoices) +
+    select('explore-family', t('和弦类别', 'Chord family'), option('', t('请选择', 'Choose'), !exploreFamily) + availableFamilies, !currentRoot) +
+    select('explore-type', t('和弦类型', 'Chord type'), option('', t('请选择', 'Choose'), !exploreType) + chordTypes, !currentRoot || !exploreFamily) + '</div>' +
+    (!key ? t('<p class="explore-guide">选定主音与调式后，还能按调内级数选择。</p>', '<p class="explore-guide">Choose a tonic and mode to explore chords by scale degree.</p>') : '');
 }
 
 function catalogOptions(root: string) {
   return catalog.filter((formula) => formula.family === exploreFamily)
     .map((formula) => option('type:' + formula.suffix, makeChord(root, formula).symbol, exploreType === 'type:' + formula.suffix)).join('') +
-    (exploreFamily === '变化和弦' ? option('type:7alt', pretty(root) + '7alt（♭9、♯5 示例）', exploreType === 'type:7alt') : '');
+    (exploreFamily === '变化和弦' ? option('type:7alt', pretty(root) + t('7alt（♭9、♯5 示例）', '7alt (♭9, ♯5 example)'), exploreType === 'type:7alt') : '');
 }
 
 function explorationRoot() {
@@ -225,15 +258,16 @@ function explorationRoot() {
 }
 
 function renderHeader() {
-  get('page-title').textContent = screens[screen][0];
-  get('page-description').textContent = screens[screen][1];
+  const [title, description] = screens[screen]();
+  get('page-title').textContent = title;
+  get('page-description').textContent = description;
   for (const tab of get('mode-tabs').querySelectorAll('a')) {
     if (tab.hash === '#' + screen) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   updateProgressCount();
-  get('tuning-label').textContent = state.tuning.every((note, index) => note === standardTuning[index]) ? '标准' : '自定义';
-  get('sound-label').textContent = state.muted ? '已静音' : '声音开启';
+  get('tuning-label').textContent = state.tuning.every((note, index) => note === standardTuning[index]) ? t('标准', 'Standard') : t('自定义', 'Custom');
+  get('sound-label').textContent = state.muted ? t('已静音', 'Muted') : t('声音开启', 'Sound on');
   get('sound-button').setAttribute('aria-pressed', String(state.muted));
   renderKeyControls();
   controls.hidden = screen !== 'explore';
@@ -241,13 +275,13 @@ function renderHeader() {
 }
 
 function filterPanel(chord: Chord | null) {
-  const bassOptions = option('root', '原位', inversion === 'root') + option('', '所有转位', inversion === '') +
-    (chord?.tones.slice(1).map((tone, index) => option(tone.pc, '第 ' + (index + 1) + ' 转位（' + tone.degree + '音）', String(tone.pc) === inversion)).join('') ?? '');
-  const positions = [{ value: '', text: '全部把位' }, { value: '0', text: '开放（0–4 品）' },
-    ...Array.from({ length: 24 }, (_, index) => ({ value: String(index + 1), text: '第 ' + (index + 1) + ' 把位' }))];
-  const strings = [{ value: '', text: '任意弦' }, ...Array.from({ length: 6 }, (_, index) => ({ value: String(index), text: (6 - index) + ' 弦' }))];
-  return '<div class="filter-line" aria-label="筛选按法">' + scrollPicker('position', '把位', positions, String(filters.position ?? '')) +
-    scrollPicker('root-string', '根音弦', strings, String(filters.rootString ?? '')) + select('inversion', '转位', bassOptions) + '</div>';
+  const bassOptions = option('root', t('原位', 'Root position'), inversion === 'root') + option('', t('所有转位', 'All inversions'), inversion === '') +
+    (chord?.tones.slice(1).map((tone, index) => option(tone.pc, t(`第 ${index + 1} 转位（${tone.degree}音）`, `Inversion ${index + 1} (${tone.degree} in bass)`), String(tone.pc) === inversion)).join('') ?? '');
+  const positions = [{ value: '', text: t('全部把位', 'All positions') }, { value: '0', text: t('开放（0–4 品）', 'Open (frets 0–4)') },
+    ...Array.from({ length: 24 }, (_, index) => ({ value: String(index + 1), text: t(`第 ${index + 1} 把位`, `Position ${index + 1}`) }))];
+  const strings = [{ value: '', text: t('任意弦', 'Any string') }, ...Array.from({ length: 6 }, (_, index) => ({ value: String(index), text: stringLabel(index) }))];
+  return t('<div class="filter-line" aria-label="筛选按法">', '<div class="filter-line" aria-label="Filter voicings">') + scrollPicker('position', t('把位', 'Position'), positions, String(filters.position ?? '')) +
+    scrollPicker('root-string', t('根音弦', 'Root string'), strings, String(filters.rootString ?? '')) + select('inversion', t('转位', 'Inversion'), bassOptions) + '</div>';
 }
 
 function renderIdentify() {
@@ -255,39 +289,39 @@ function renderIdentify() {
   const notes = frettedNotes(state.picked, state.tuning);
   const count = new Set(notes.map(chroma)).size;
   if (!item) {
-    const reason = count < 2 ? '至少选择两个不同的音名。' : '这些音暂未匹配到词典里的和弦，可试着改变一个音。';
-    results.innerHTML = '<h2>识别结果</h2><div class="empty-results"><h3>' + (count < 2 ? '等待和弦音' : '未找到匹配') + '</h3>' + status(reason) + '</div>';
+    const reason = count < 2 ? t('至少选择两个不同的音名。', 'Select at least two distinct pitch classes.') : t('这些音暂未匹配到词典里的和弦，可试着改变一个音。', 'These notes do not match a chord in the catalog. Try changing one note.');
+    results.innerHTML = t('<h2>识别结果</h2><div class="empty-results"><h3>', '<h2>Chord identification</h2><div class="empty-results"><h3>') + (count < 2 ? t('等待和弦音', 'Waiting for notes') : t('未找到匹配', 'No match')) + '</h3>' + status(reason) + '</div>';
     return;
   }
   const chord = item.chord;
   const lowest = Math.min(...notes);
-  results.innerHTML = '<div class="result-top"><h2>识别结果</h2><span class="result-cap">' + h(item === candidates[0] ? '首选 · ' + item.match : item.match) +
-    '</span></div><div class="chord-hero" aria-live="polite"><strong>' + h(chord.symbol) + '</strong></div><p class="result-detail">最低音 ' +
-    h(spellTone(chord, chroma(lowest)) + (Math.floor(lowest / 12) - 1)) + ' · ' + h(chord.formula.family) + '</p>' +
+  results.innerHTML = t('<div class="result-top"><h2>识别结果</h2><span class="result-cap">', '<div class="result-top"><h2>Chord identification</h2><span class="result-cap">') + h((item === candidates[0] ? t('首选 · ', 'Top match · ') : '') + matchLabel(item.match)) +
+    '</span></div><div class="chord-hero" aria-live="polite"><strong>' + h(chord.symbol) + t('</strong></div><p class="result-detail">最低音 ', '</strong></div><p class="result-detail">Bass: ') +
+    h(spellTone(chord, chroma(lowest)) + (Math.floor(lowest / 12) - 1)) + ' · ' + h(familyLabel(chord.formula.family)) + '</p>' +
     formulaStrip(chord, notes) + status(item.reason) + harmonyDetail(chord, currentKey()) + candidateList(candidates, item, showCandidates);
 }
 
 function renderVoices(focusId?: string) {
   const chord = selectedChord();
   if (!chord) {
-    results.innerHTML = '<h2>和弦构成与按法</h2>' + filterPanel(null) + '<div class="empty-results">' + status('选择和弦后，这里会显示它的按法。') + '</div>';
+    results.innerHTML = t('<h2>和弦构成与按法</h2>', '<h2>Chord tones and voicings</h2>') + filterPanel(null) + '<div class="empty-results">' + status(t('选择和弦后，这里会显示它的按法。', 'Choose a chord to see its voicings.')) + '</div>';
     if (focusId) focusElement(focusId);
     return;
   }
   const voice = selectedVoicing();
-  const descriptors = voice ? '最低音 ' + spellTone(chord, chroma(voice.bass)) + (Math.floor(voice.bass / 12) - 1) +
-    ' · ' + voice.fingers + ' 个手指' + (voice.barre === null ? '' : ' · 横按 ' + voice.barre + ' 品') +
-    (voice.omitted.length ? ' · 省略 ' + voice.omitted.join('、') : '') : '';
-  const list = voiceLoading ? status('正在搜索符合条件的按法…') : voiceError ?
-    '<p class="form-error" role="status">按法搜索未完成。</p>' + button('retry-voices', '重试', { className: 'result-action quiet' }) :
+  const descriptors = voice ? t('最低音 ', 'Bass: ') + spellTone(chord, chroma(voice.bass)) + (Math.floor(voice.bass / 12) - 1) +
+    ' · ' + voice.fingers + t(' 个手指', ' fingers') + (voice.barre === null ? '' : t(' · 横按 ', ' · Barre at fret ') + voice.barre + t(' 品', '')) +
+    (voice.omitted.length ? t(' · 省略 ', ' · Omitted: ') + voice.omitted.join(t('、', ', ')) : '') : '';
+  const list = voiceLoading ? status(t('正在搜索符合条件的按法…', 'Searching for matching voicings…')) : voiceError ?
+    t('<p class="form-error" role="status">按法搜索未完成。</p>', '<p class="form-error" role="status">The voicing search could not finish.</p>') + button('retry-voices', t('重试', 'Retry'), { className: 'result-action quiet' }) :
     voiceResults.length ? voicingList(voiceResults, voicesVisible, voiceIndex) +
-      (voiceResults.length > voicesVisible ? button('more-voices', '再显示 ' + Math.min(18, voiceResults.length - voicesVisible) + ' 种', { className: 'result-action quiet' }) : '') :
-      status('这个组合没有可弹按法。可以试试全部把位、任意弦或所有转位。');
+      (voiceResults.length > voicesVisible ? button('more-voices', t('再显示 ', 'Show ') + Math.min(18, voiceResults.length - voicesVisible) + t(' 种', ' more'), { className: 'result-action quiet' }) : '') :
+      status(t('这个组合没有可弹按法。可以试试全部把位、任意弦或所有转位。', 'This combination has no playable voicing. Try all positions, any string, or all inversions.'));
   const previous = results.querySelector('.voicing-list')?.scrollTop ?? 0;
-  results.innerHTML = '<div class="result-top"><h2>和弦构成与按法</h2><span class="result-cap">' +
-    (voiceLoading ? '搜索中' : voiceResults.length + ' 种按法') + '</span></div><div class="chord-hero"><strong>' + h(chord.symbol) +
-    '</strong></div><p class="result-detail">' + h(chord.formula.family) + '</p>' + formulaStrip(chord) +
-    (chord.formula.suffix === '7alt' ? status('当前按法采用 ♭9、♯5 的变化属和弦。') : '') +
+  results.innerHTML = t('<div class="result-top"><h2>和弦构成与按法</h2><span class="result-cap">', '<div class="result-top"><h2>Chord tones and voicings</h2><span class="result-cap">') +
+    (voiceLoading ? t('搜索中', 'Searching') : voiceResults.length + t(' 种按法', ' voicings')) + '</span></div><div class="chord-hero"><strong>' + h(chord.symbol) +
+    '</strong></div><p class="result-detail">' + h(familyLabel(chord.formula.family)) + '</p>' + formulaStrip(chord) +
+    (chord.formula.suffix === '7alt' ? status(t('当前按法采用 ♭9、♯5 的变化属和弦。', 'These voicings use an altered dominant chord with ♭9 and ♯5.')) : '') +
     filterPanel(chord) +
     '<div class="result-rule" aria-live="polite" aria-busy="' + voiceLoading + '">' + (descriptors ? '<p class="result-detail">' + h(descriptors) + '</p>' : '') + list + '</div>';
   const scroller = results.querySelector('.voicing-list');
@@ -386,7 +420,7 @@ function renderAll(focusId?: string) {
 }
 
 function play(notes: number[], spacing?: number, strings?: number[], strength?: number) {
-  return audio.play(notes, spacing, strings, strength).catch(() => notice('当前浏览器未能播放录音。可以换用系统浏览器试听。'));
+  return audio.play(notes, spacing, strings, strength).catch(() => notice(t('当前浏览器未能播放录音。可以换用系统浏览器试听。', 'The recording could not play in this browser. Try opening the site in your device browser.')));
 }
 
 function soundingStrings(frets: Frets) {
@@ -483,17 +517,18 @@ function voiceDescription(previous: ProgressEntry, current: ProgressEntry, befor
       if (fret === null || next === null) return [];
       const a = priorTuning[index] + fret;
       const b = nextTuning[index] + next;
-      return [(6 - index) + '弦 ' + noteName(a) + (a === b ? ' 保持' : ' → ' + noteName(b))];
+      return [stringLabel(index) + t(' ', ': ') + noteName(a) + (a === b ? t(' 保持', ' held') : ' → ' + noteName(b))];
     });
-    if (movements.length) return '同弦声部 ' + movements.join('、') + '。';
+    if (movements.length) return t('同弦声部 ', 'Same-string voice motion: ') + movements.join(t('、', ', ')) + t('。', '.');
   }
   const shared = sharedTones(before, after);
   const motion = guideMotion(before, after);
-  return [shared.length ? '共同音 ' + shared.join('、') + '。' : '',
-    motion.length ? '可尝试的半音解决 ' + motion.join('、') + '。' : ''].filter(Boolean).join(' ');
+  return [shared.length ? t('共同音 ', 'Common tones: ') + shared.join(t('、', ', ')) + t('。', '.') : '',
+    motion.length ? t('可尝试的半音解决 ', 'Possible semitone resolutions: ') + motion.join(t('、', ', ')) + t('。', '.') : ''].filter(Boolean).join(' ');
 }
 
 let cachedAnalysis = '';
+let analysisLanguage: Language = state.language;
 let keyResults: KeyResult[] = [];
 
 function rhythmChoices() {
@@ -504,8 +539,8 @@ function rhythmChoices() {
       return option(rhythm.id, rhythm.meter + ' ' + notation + ' ' + rhythm.label, rhythm.id === state.rhythm);
     }).join('') + '</optgroup>').join('');
   return '<div class="rhythm-controls"><label class="field" for="tempo">BPM<input id="tempo" type="number" min="40" max="220" step="1" value="' + state.bpm +
-    '"' + (state.meter === '6/8' ? ' title="BPM 按附点四分音符计"' : '') + '></label>' + select('meter', '拍号与节奏', options) +
-    button(playingIndex >= 0 ? 'stop-sequence' : 'play-sequence', playingIndex >= 0 ? '停止' : '播放整段', { className: 'primary' }) + '</div>';
+    '"' + (state.meter === '6/8' ? t(' title="BPM 按附点四分音符计"', ' title="BPM uses dotted quarter notes"') : '') + '></label>' + select('meter', t('拍号与节奏', 'Meter and rhythm'), options) +
+    button(playingIndex >= 0 ? 'stop-sequence' : 'play-sequence', playingIndex >= 0 ? t('停止', 'Stop') : t('播放整段', 'Play progression'), { className: 'primary' }) + '</div>';
 }
 
 function renderProgression(focusedId?: string) {
@@ -513,39 +548,44 @@ function renderProgression(focusedId?: string) {
   const chords = entries.map((entry) => parseChord(entry.symbol)!);
   const key = analysisOverride;
   const query = JSON.stringify([entries.map((entry) => entry.symbol), key]);
-  if (query !== cachedAnalysis) {
+  if (query !== cachedAnalysis || analysisLanguage !== state.language) {
+    if (query !== cachedAnalysis) analysisIndex = 0;
     cachedAnalysis = query;
+    analysisLanguage = state.language;
     keyResults = analyzeProgression(chords, key);
-    analysisIndex = 0;
   }
   const selected = keyResults[analysisIndex];
   const entriesHtml = entries.map((entry, index) => {
     if (editingId === entry.id) return '<li class="progress-item"><form class="lookup-form" id="rename-form">' +
-      '<label class="field" for="rename-chord">编辑第 ' + (index + 1) + ' 个和弦<input id="rename-chord" maxlength="42" required value="' +
-      h(entry.symbol) + '"></label><button type="submit" class="primary">保存</button>' + button('cancel-edit', '取消') + '</form></li>';
+      t('<label class="field" for="rename-chord">编辑第 ', '<label class="field" for="rename-chord">Edit chord ') + (index + 1) + t(' 个和弦<input id="rename-chord" maxlength="42" required value="', '<input id="rename-chord" maxlength="42" required value="') +
+      h(entry.symbol) + t('"></label><button type="submit" class="primary">保存</button>', '"></label><button type="submit" class="primary">Save</button>') + button('cancel-edit', t('取消', 'Cancel')) + '</form></li>';
     const buttons = [
-      button('play-entry', '试听', { value: index, aria: '试听 ' + entry.symbol }),
-      button('edit-entry', '编辑', { value: index, aria: '编辑 ' + entry.symbol }),
-      button('delete-entry', '移除', { value: index, aria: '移除 ' + entry.symbol }),
+      button('play-entry', t('试听', 'Play'), { value: index, aria: t('试听 ', 'Play ') + entry.symbol }),
+      button('edit-entry', t('编辑', 'Edit'), { value: index, aria: t('编辑 ', 'Edit ') + entry.symbol }),
+      button('delete-entry', t('移除', 'Remove'), { value: index, aria: t('移除 ', 'Remove ') + entry.symbol }),
     ].join('');
     const { frets } = progressionShape(entry, chords[index]);
-    const shape = frets ? '<div class="progress-diagram">' + chordDiagram(frets) + '</div>' : '<p class="diagram-unavailable">当前调弦无匹配按法</p>';
-    return '<li data-progress-index="' + index + '" tabindex="0" aria-label="第 ' + (index + 1) + ' 个和弦 ' + h(entry.symbol) +
-      (entries.length > 1 ? '，可拖动或使用方向键排序' : '') + '" class="progress-item' + (playingIndex === index ? ' is-current' : '') + '"><div class="progress-item-name">' +
+    const shape = frets ? '<div class="progress-diagram">' + chordDiagram(frets) + '</div>' : t('<p class="diagram-unavailable">当前调弦无匹配按法</p>', '<p class="diagram-unavailable">No voicing in the current tuning</p>');
+    return '<li data-progress-index="' + index + t('" tabindex="0" aria-label="第 ', '" tabindex="0" aria-label="Chord ') + (index + 1) + t(' 个和弦 ', ' ') + h(entry.symbol) +
+      (entries.length > 1 ? t('，可拖动或使用方向键排序', ', drag or use the arrow keys to reorder') : '') + '" class="progress-item' + (playingIndex === index ? ' is-current' : '') + '"><div class="progress-item-name">' +
       '<span aria-hidden="true">' + (index + 1) + '</span><b>' + h(entry.symbol) + '</b>' +
       '</div>' + shape + '<div class="row-actions">' + buttons + '</div></li>';
   }).join('');
-  const editor = '<section class="panel progress-panel"><h2>和弦进行</h2><form id="progress-form"><label class="field" for="progress-input">批量输入和弦名' +
-    '<textarea id="progress-input" spellcheck="false" placeholder="用空格或换行分隔和弦" aria-describedby="progress-error"' +
+  const invalidSymbols = progressError?.join(t('、', ', '));
+  const error = progressError === null ? '' : invalidSymbols ?
+    t(`无法识别 ${invalidSymbols}。请检查后再添加。`, `Unrecognized chord symbols: ${invalidSymbols}. Check the symbols and try again.`) :
+    t('请先填写至少一个和弦名。', 'Enter at least one chord symbol.');
+  const editor = t('<section class="panel progress-panel"><h2>和弦进行</h2><form id="progress-form"><label class="field" for="progress-input">批量输入和弦名', '<section class="panel progress-panel"><h2>Chord progression</h2><form id="progress-form"><label class="field" for="progress-input">Enter chord symbols') +
+    t('<textarea id="progress-input" spellcheck="false" placeholder="用空格或换行分隔和弦" aria-describedby="progress-error"', '<textarea id="progress-input" spellcheck="false" placeholder="Separate chords with spaces or line breaks" aria-describedby="progress-error"') +
     (progressError ? ' aria-invalid="true"' : '') + '>' + h(draft) + '</textarea></label>' +
-    '<p class="form-error" id="progress-error" role="status">' + h(progressError) + '</p>' +
-    '<div class="actions"><button type="submit" class="primary">将输入加入进行</button>' +
-    (entries.length ? button('clear-progression', '清空进行', { className: 'quiet' }) : clearedProgression ? button('undo-clear', '撤销清空', { className: 'quiet' }) : '') + '</div></form>' +
+    '<p class="form-error" id="progress-error" role="status">' + h(error) + '</p>' +
+    t('<div class="actions"><button type="submit" class="primary">将输入加入进行</button>', '<div class="actions"><button type="submit" class="primary">Add entered chords</button>') +
+    (entries.length ? button('clear-progression', t('清空进行', 'Clear progression'), { className: 'quiet' }) : clearedProgression ? button('undo-clear', t('撤销清空', 'Undo clear'), { className: 'quiet' }) : '') + '</div></form>' +
     (entries.length ? '<ol class="progress-list">' + entriesHtml + '</ol>' +
-      '<div class="result-rule"><h3>节奏试听</h3>' + rhythmChoices() + '</div>' :
-      '<div class="result-rule">' + status('也可以从指板或按法结果加入进行。') + '</div>') + '</section>';
+      t('<div class="result-rule"><h3>节奏试听</h3>', '<div class="result-rule"><h3>Rhythm playback</h3>') + rhythmChoices() + '</div>' :
+      '<div class="result-rule">' + status(t('也可以从指板或按法结果加入进行。', 'You can also add chords from the fretboard or the voicing results.')) + '</div>') + '</section>';
 
-  let analysis = '<h2>进行分析</h2><div class="empty-results">' + status('添加两个或更多和弦，查看它们之间的关系。') + '</div>';
+  let analysis = t('<h2>进行分析</h2><div class="empty-results">', '<h2>Progression analysis</h2><div class="empty-results">') + status(t('添加两个或更多和弦，查看它们之间的关系。', 'Add two or more chords to see how they relate.')) + '</div>';
   if (selected) {
     const summary = summarizeProgression(chords, selected, keyResults, !!key && analysisIndex === 0);
     const candOptions = rankKeyCandidates(keyResults).map(({ result, index }) => option(index, keyLabel(result.key), analysisIndex === index)).join('');
@@ -553,27 +593,27 @@ function renderProgression(focusedId?: string) {
       const motion = index ? voiceDescription(entries[index - 1], entries[index], chords[index - 1], chords[index]) : '';
       return '<li class="harmony-row"><strong>' + h(chords[index].symbol) + '</strong> <b>' + h(item.degree) + '</b> · ' +
         h(item.role) + '<p>' + h(item.explanation) + '</p>' +
-        (item.outside.length ? '<p class="outside-notes">调外音 ' + h(item.outside.join('、')) + '</p>' : '') +
+        (item.outside.length ? t('<p class="outside-notes">调外音 ', '<p class="outside-notes">Out-of-key notes: ') + h(item.outside.join(t('、', ', '))) + '</p>' : '') +
         (motion ? '<p>' + h(motion) + '</p>' : '') + '</li>';
     }).join('');
     const departures = summary.departures.length ? '<ul class="analysis-evidence source-list">' + summary.departures.map((item) =>
       '<li><strong>' + item.index + '. ' + h(item.symbol) + '</strong> ' + h(item.role) +
-      (item.notes.length ? '，调外音 ' + h(item.notes.join('、')) : '') + '<p>' + h(item.explanation) + '</p></li>').join('') + '</ul>' :
-      status('当前解释下没有调外音。');
-    analysis = '<div class="result-top"><h2>进行分析</h2><span class="result-cap">' + h(summary.confidence) + '</span></div>' +
-      '<div class="analysis-summary"><h3 class="analysis-key">' + h(summary.key) + '</h3><p class="degree-flow" aria-label="级数走向">' + h(summary.direction) + '</p>' +
-      (summary.alternatives.length ? '<p>也可比较 ' + h(summary.alternatives.join('、')) + '</p>' : '') + '</div>' +
-      '<div class="analysis-tonality">' + select('key-candidate', '候选调性', candOptions) +
-      '<details id="analysis-override"' + (analysisOverrideOpen || key ? ' open' : '') + '><summary>指定其他调性</summary><div class="context-selects">' +
-      select('analysis-tonic', '主音', tonicOptions(key?.tonic ?? null, '自动判断')) +
-      select('analysis-mode', '调式', modeOptions(key?.mode ?? null), !key) + '</div></details></div>' +
-      '<h3 class="analysis-heading">为什么这样判断</h3><ul class="analysis-evidence">' + summary.evidence.map((line) => '<li>' + h(line) + '</li>').join('') + '</ul>' +
-      '<h3 class="analysis-heading">调外和弦的来源</h3>' + departures +
-      '<div class="result-rule">' + group(button('open-ai', 'AI工具帮助详解', { className: 'primary', disabled: entries.length < 2 })) + '</div>' +
-      '<details id="analysis-breakdown"' + (analysisExpanded ? ' open' : '') + '><summary>逐和弦解释</summary>' +
+      (item.notes.length ? t('，调外音 ', ', out-of-key notes: ') + h(item.notes.join(t('、', ', '))) : '') + '<p>' + h(item.explanation) + '</p></li>').join('') + '</ul>' :
+      status(t('当前解释下没有调外音。', 'All notes are in the key for this interpretation.'));
+    analysis = t('<div class="result-top"><h2>进行分析</h2><span class="result-cap">', '<div class="result-top"><h2>Progression analysis</h2><span class="result-cap">') + h(summary.confidence) + '</span></div>' +
+      '<div class="analysis-summary"><h3 class="analysis-key">' + h(summary.key) + t('</h3><p class="degree-flow" aria-label="级数走向">', '</h3><p class="degree-flow" aria-label="Roman-numeral progression">') + h(summary.direction) + '</p>' +
+      (summary.alternatives.length ? t('<p>也可比较 ', '<p>Also consider ') + h(summary.alternatives.join(t('、', ', '))) + '</p>' : '') + '</div>' +
+      '<div class="analysis-tonality">' + select('key-candidate', t('候选调性', 'Candidate keys'), candOptions) +
+      '<details id="analysis-override"' + (analysisOverrideOpen || key ? ' open' : '') + t('><summary>指定其他调性</summary><div class="context-selects">', '><summary>Choose another key</summary><div class="context-selects">') +
+      select('analysis-tonic', t('主音', 'Tonic'), tonicOptions(key?.tonic ?? null, t('自动判断', 'Detect automatically'))) +
+      select('analysis-mode', t('调式', 'Mode'), modeOptions(key?.mode ?? null), !key) + '</div></details></div>' +
+      t('<h3 class="analysis-heading">为什么这样判断</h3><ul class="analysis-evidence">', '<h3 class="analysis-heading">Evidence for this key</h3><ul class="analysis-evidence">') + summary.evidence.map((line) => '<li>' + h(line) + '</li>').join('') + '</ul>' +
+      t('<h3 class="analysis-heading">调外和弦的来源</h3>', '<h3 class="analysis-heading">Sources of out-of-key chords</h3>') + departures +
+      '<div class="result-rule">' + group(button('open-ai', t('AI工具帮助详解', 'Explain with AI'), { className: 'primary', disabled: entries.length < 2 })) + '</div>' +
+      '<details id="analysis-breakdown"' + (analysisExpanded ? ' open' : '') + t('><summary>逐和弦解释</summary>', '><summary>Chord-by-chord analysis</summary>') +
       '<ol class="analysis-list">' + rows + '</ol></details>';
   }
-  progressPane.innerHTML = editor + '<section class="panel progress-panel" aria-label="进行分析">' + analysis + '</section>';
+  progressPane.innerHTML = editor + t('<section class="panel progress-panel" aria-label="进行分析">', '<section class="panel progress-panel" aria-label="Progression analysis">') + analysis + '</section>';
   if (focusedId) focusElement(focusedId);
 }
 
@@ -594,20 +634,20 @@ function openAiExplanation() {
 
 function copyAiExplanation(openChat: boolean) {
   const field = get<HTMLTextAreaElement>('ai-prompt');
-  const copied = navigator.clipboard?.writeText(field.value) ?? Promise.reject(new Error('剪贴板不可用'));
+  const copied = navigator.clipboard?.writeText(field.value) ?? Promise.reject(new Error(t('剪贴板不可用', 'Clipboard unavailable')));
   if (openChat) window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer');
   void copied.then(() => {
-    get('ai-copy-status').textContent = openChat ? '已复制，切换到 ChatGPT 后粘贴发送。' : '已复制，可粘贴到你常用的 AI 工具。';
+    get('ai-copy-status').textContent = openChat ? t('已复制，切换到 ChatGPT 后粘贴发送。', 'Copied. Paste it into ChatGPT and send it.') : t('已复制，可粘贴到你常用的 AI 工具。', 'Copied. Paste it into your preferred AI tool.');
   }).catch(() => {
     field.focus();
     field.select();
-    get('ai-copy-status').textContent = '请手动复制选中的内容，再粘贴到 AI 工具。';
+    get('ai-copy-status').textContent = t('请手动复制选中的内容，再粘贴到 AI 工具。', 'Copy the selected text, then paste it into your AI tool.');
   });
 }
 
 function openTuning() {
-  get('tuning-fields').innerHTML = state.tuning.map((midi, index) => '<label class="field" for="string-' + index + '">' + (6 - index) +
-    ' 弦<input id="string-' + index + '" value="' + h(noteName(midi)) + '" maxlength="8" required autocomplete="off" aria-describedby="tuning-error"></label>').join('');
+  get('tuning-fields').innerHTML = state.tuning.map((midi, index) => '<label class="field" for="string-' + index + '">' + stringLabel(index) +
+    '<input id="string-' + index + '" value="' + h(noteName(midi)) + '" maxlength="8" required autocomplete="off" aria-describedby="tuning-error"></label>').join('');
   get<HTMLInputElement>('volume').value = String(Math.round(state.volume * 100));
   get('tuning-error').textContent = '';
   tuningDialog.showModal();
@@ -784,20 +824,20 @@ document.addEventListener('submit', (event) => {
     const parsed = symbols.map(parseChord);
     const invalid = symbols.filter((_, index) => !parsed[index]);
     if (!symbols.length || invalid.length) {
-      progressError = invalid.length ? '无法识别 ' + invalid.join('、') + '。请检查后再添加。' : '请先填写至少一个和弦名。';
+      progressError = invalid;
       renderProgression('progress-input');
       return;
     }
     stopProgression(false);
     for (const chord of parsed) if (chord) addProgression(chord, null, null);
     draft = '';
-    progressError = '';
+    progressError = null;
     renderProgression('progress-input');
   } else if (form.id === 'rename-form') {
     const chord = parseChord(get<HTMLInputElement>('rename-chord').value);
     if (!chord) {
       const input = get<HTMLInputElement>('rename-chord');
-      input.setCustomValidity('请检查和弦符号，例如 Dm7 或 G7。');
+      input.setCustomValidity(t('请检查和弦符号，例如 Dm7 或 G7。', 'Check the chord symbol. Try Dm7 or G7.'));
       input.reportValidity();
       input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
       return;
@@ -817,7 +857,8 @@ document.addEventListener('submit', (event) => {
     for (const input of inputs) input.removeAttribute('aria-invalid');
     if (invalidIndex >= 0) {
       inputs[invalidIndex].setAttribute('aria-invalid', 'true');
-      get('tuning-error').textContent = '第 ' + (6 - invalidIndex) + ' 弦需要一个 C0 至 C7 的音高，例如 E2。';
+      get('tuning-error').textContent = t(`第 ${6 - invalidIndex} 弦需要一个 C0 至 C7 的音高，例如 E2。`,
+        `String ${6 - invalidIndex} needs a pitch from C0 to C7, such as E2.`);
       inputs[invalidIndex].focus();
       return;
     }
@@ -844,11 +885,11 @@ function progressionClick(action: string, index: number) {
       clearedProgression = state.selection;
       state.selection = [];
       editingId = null;
-      notice('已清空和弦进行。');
+      notice(t('已清空和弦进行。', 'Progression cleared.'));
     } else if (clearedProgression && !state.selection.length) {
       state.selection = clearedProgression;
       clearedProgression = null;
-      notice('已恢复和弦进行。');
+      notice(t('已恢复和弦进行。', 'Progression restored.'));
     }
     updateProgressCount();
     renderProgression('progress-input');
@@ -875,7 +916,7 @@ function progressionClick(action: string, index: number) {
   if (action === 'delete-entry') {
     state.selection.splice(index, 1);
     if (editingId === entry.id) editingId = null;
-    notice('已移除 ' + entry.symbol + '。');
+    notice(t('已移除 ', 'Removed ') + entry.symbol + t('。', '.'));
   }
   updateProgressCount();
   renderProgression();
@@ -891,7 +932,7 @@ function moveProgressEntry(from: number, to: number) {
   stopProgression(false);
   const [entry] = state.selection.splice(from, 1);
   state.selection.splice(to, 0, entry);
-  notice(entry.symbol + ' 已移至第 ' + (to + 1) + ' 位。');
+  notice(entry.symbol + t(' 已移至第 ', ' moved to position ') + (to + 1) + t(' 位。', '.'));
   renderProgression();
   progressPane.querySelector<HTMLElement>('[data-progress-index="' + to + '"]')?.focus({ preventScroll: true });
 }
@@ -1007,6 +1048,7 @@ document.addEventListener('click', (event) => {
       get('board-voicing-nav').querySelector<HTMLButtonElement>('[data-action="toggle-overlay"]')?.focus({ preventScroll: true });
       break;
     case 'open-tuning': openTuning(); break;
+    case 'language': switchLanguage(); break;
     case 'close-tuning': tuningDialog.close(); break;
     case 'standard-tuning':
       standardTuning.forEach((midi, stringIndex) => { get<HTMLInputElement>('string-' + stringIndex).value = noteName(midi); });
@@ -1015,7 +1057,7 @@ document.addEventListener('click', (event) => {
     case 'mute':
       state.muted = !state.muted;
       audio.setLevel(state.volume, state.muted);
-      get('sound-label').textContent = state.muted ? '已静音' : '声音开启';
+      get('sound-label').textContent = state.muted ? t('已静音', 'Muted') : t('声音开启', 'Sound on');
       target.setAttribute('aria-pressed', String(state.muted));
       persist();
       break;
@@ -1143,7 +1185,7 @@ window.addEventListener('pageshow', (event) => {
   state.picked = emptyFrets();
   state.selection = [];
   draft = '';
-  progressError = '';
+  progressError = null;
   editingId = null;
   clearedProgression = null;
   analysisOverride = null;
@@ -1167,6 +1209,7 @@ window.addEventListener('pageshow', (event) => {
 });
 
 get('workspace').before(progressPane);
+renderLanguage();
 updateIdentification();
 renderAll();
 

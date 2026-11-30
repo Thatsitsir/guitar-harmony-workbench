@@ -1,3 +1,4 @@
+import { t } from './i18n.ts';
 import { ascii, chroma, pitch, scaleNotes, type Key } from './theory.ts';
 
 const majorSteps = [0, 2, 4, 5, 7, 9, 11];
@@ -16,9 +17,9 @@ export function movableNumber(note: number, spelling: string, key: Key) {
 
 export type Meter = '4/4' | '3/4' | '6/8';
 export const meters: Record<Meter, { label: string; subdivisions: number; beats: number }> = {
-  '4/4': { label: '4/4 四拍子', subdivisions: 2, beats: 4 },
-  '3/4': { label: '3/4 三拍子', subdivisions: 2, beats: 3 },
-  '6/8': { label: '6/8 六拍子', subdivisions: 3, beats: 2 },
+  '4/4': { get label() { return t('4/4 四拍子', '4/4 Common time'); }, subdivisions: 2, beats: 4 },
+  '3/4': { get label() { return t('3/4 三拍子', '3/4 Triple meter'); }, subdivisions: 2, beats: 3 },
+  '6/8': { get label() { return t('6/8 六拍子', '6/8 Compound duple'); }, subdivisions: 3, beats: 2 },
 };
 
 interface Rhythm {
@@ -29,16 +30,16 @@ interface Rhythm {
 }
 
 export const rhythms: Rhythm[] = [
-  { id: 'first', label: '第一拍下扫', strokes: 'D-------', meter: '4/4' },
-  { id: 'quarter', label: '四拍全下扫', strokes: 'D-D-D-D-', meter: '4/4' },
-  { id: 'eighth', label: '八分上下扫', strokes: 'DUDUDUDU', meter: '4/4' },
-  { id: 'pop', label: '流行切分', strokes: 'D-DU-UDU', meter: '4/4' },
-  { id: 'waltz', label: '华尔兹三拍扫', strokes: 'D-D-D-', meter: '3/4' },
-  { id: 'waltz-eighth', label: '三拍末拍上下扫', strokes: 'D-D-DU', meter: '3/4' },
-  { id: 'first-three', label: '第一拍下扫', strokes: 'D-----', meter: '3/4' },
-  { id: 'compound-beats', label: '六八拍双重拍下扫', strokes: 'D--D--', meter: '6/8' },
-  { id: 'compound-eighth', label: '六八拍连续上下扫', strokes: 'DUDUDU', meter: '6/8' },
-  { id: 'compound-swell', label: '六八拍分组扫弦', strokes: 'D-UD-U', meter: '6/8' },
+  { id: 'first', get label() { return t('第一拍下扫', 'First-beat downstroke'); }, strokes: 'D-------', meter: '4/4' },
+  { id: 'quarter', get label() { return t('四拍全下扫', 'Downstroke on every beat'); }, strokes: 'D-D-D-D-', meter: '4/4' },
+  { id: 'eighth', get label() { return t('八分上下扫', 'Alternating eighth notes'); }, strokes: 'DUDUDUDU', meter: '4/4' },
+  { id: 'pop', get label() { return t('流行切分', 'Syncopated pop'); }, strokes: 'D-DU-UDU', meter: '4/4' },
+  { id: 'waltz', get label() { return t('华尔兹三拍扫', 'Waltz downstrokes'); }, strokes: 'D-D-D-', meter: '3/4' },
+  { id: 'waltz-eighth', get label() { return t('三拍末拍上下扫', 'Waltz with a final upstroke'); }, strokes: 'D-D-DU', meter: '3/4' },
+  { id: 'first-three', get label() { return t('第一拍下扫', 'First-beat downstroke'); }, strokes: 'D-----', meter: '3/4' },
+  { id: 'compound-beats', get label() { return t('六八拍双重拍下扫', 'Downstrokes on both main beats'); }, strokes: 'D--D--', meter: '6/8' },
+  { id: 'compound-eighth', get label() { return t('六八拍连续上下扫', 'Alternating 6/8 eighth notes'); }, strokes: 'DUDUDU', meter: '6/8' },
+  { id: 'compound-swell', get label() { return t('六八拍分组扫弦', 'Grouped 6/8 strumming'); }, strokes: 'D-UD-U', meter: '6/8' },
 ];
 
 export function rhythmOf(id: string, meter: Meter = '4/4') {

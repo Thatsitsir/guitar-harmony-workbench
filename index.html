@@ -4,20 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7f4">
-  <meta name="description" content="在可发声的吉他指板上识别和弦、探索调内和弦与按法，并练习和弦进行。">
+  <meta name="description" content="在可发声的吉他指板上识别和弦、探索调内和弦与按法，并练习和弦进行。" data-en-content="Identify chords, explore voicings, and practice progressions on a playable guitar fretboard.">
   <link rel="icon" href="/guitar.svg" type="image/svg+xml">
-  <title>吉他乐理工作台</title>
+  <title data-en="Guitar Harmony Workbench">吉他乐理工作台</title>
 </head>
 <body>
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a class="wordmark" href="#identify" aria-label="吉他乐理工作台，返回识别和弦">
+      <a class="wordmark" href="#identify" aria-label="吉他乐理工作台，返回识别和弦" data-en-label="Guitar Harmony Workbench, return to chord identification">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        吉他乐理工作台
+        <span data-en="Guitar Harmony Workbench">吉他乐理工作台</span>
       </a>
       <div class="masthead-controls">
-        <button class="quiet setup-button" id="tuning-button" data-action="open-tuning">调弦 <span id="tuning-label">标准</span></button>
+        <button class="quiet setup-button" id="tuning-button" data-action="open-tuning"><span data-en="Tuning">调弦</span> <span id="tuning-label">标准</span></button>
         <button class="quiet sound-button" id="sound-button" data-action="mute" aria-pressed="false"><span class="sound-mark" aria-hidden="true">♫</span><span id="sound-label">声音开启</span></button>
+        <button class="quiet language-button" id="language-button" type="button" data-action="language" lang="en">English</button>
       </div>
     </div>
   </header>
@@ -26,47 +27,47 @@
       <section class="workbench-heading">
         <div><h1 id="page-title">识别和弦</h1><p id="page-description">在指板上点出你弹的音，查看和弦、音级与可能的调性解释。</p></div>
       </section>
-      <nav class="mode-tabs" aria-label="乐理工具" id="mode-tabs">
-        <a href="#identify" aria-current="page">识别和弦</a>
-        <a href="#explore">探索和弦</a>
-        <a href="#progression">分析进行 <span id="progress-count" class="progress-count" hidden></span></a>
+      <nav class="mode-tabs" aria-label="乐理工具" data-en-label="Music theory tools" id="mode-tabs">
+        <a href="#identify" aria-current="page" data-en="Identify chords">识别和弦</a>
+        <a href="#explore" data-en="Explore chords">探索和弦</a>
+        <a href="#progression"><span data-en="Analyze progression">分析进行</span> <span id="progress-count" class="progress-count" hidden></span></a>
       </nav>
     </div>
-    <section id="shared-key" class="shared-key" aria-label="识别与探索的调性辅助"></section>
-    <section id="mode-controls" class="mode-controls" aria-label="选择要探索的和弦" hidden></section>
+    <section id="shared-key" class="shared-key" aria-label="识别与探索的调性辅助" data-en-label="Key context for chord identification and exploration"></section>
+    <section id="mode-controls" class="mode-controls" aria-label="选择要探索的和弦" data-en-label="Choose a chord to explore" hidden></section>
     <div class="workspace" id="workspace">
       <section class="panel instrument" aria-labelledby="board-title">
         <header class="panel-header">
-          <div><h2 id="board-title">吉他指板 <span id="board-readout" aria-live="polite"></span></h2><p id="board-hint">点击品格标记或取消，每根弦保留一个音。</p></div>
+          <div><h2 id="board-title"><span data-en="Guitar fretboard">吉他指板</span> <span id="board-readout" aria-live="polite"></span></h2><p id="board-hint">点击品格标记或取消，每根弦保留一个音。</p></div>
           <div id="board-voicing-nav" class="board-voicing-nav"></div>
         </header>
-        <div id="fret-scroll" class="fret-scroll" role="region" aria-label="吉他指板，可横向滚动"><div id="board" aria-label="六弦吉他，0 到 24 品"></div></div>
+        <div id="fret-scroll" class="fret-scroll" role="region" aria-label="吉他指板，可横向滚动" data-en-label="Guitar fretboard, scroll horizontally"><div id="board" aria-label="六弦吉他，0 到 24 品" data-en-label="Six-string guitar, frets 0 to 24"></div></div>
         <div class="board-tools" id="board-tools"></div>
         <div class="board-selection" id="board-selection"></div>
         <div id="add-feedback" class="add-feedback" role="status"></div>
       </section>
-      <aside class="panel results" id="results" aria-label="分析结果"></aside>
+      <aside class="panel results" id="results" aria-label="分析结果" data-en-label="Analysis results"></aside>
     </div>
-    <p id="voicing-note" class="voicing-note" hidden>常用按法优先，其余按发声弦数从多到少排序，同弦数优先易按。最多用四指和一道横按，按弦品号相差最多 4 品，空弦不计。允许省略不影响和弦性质的纯五度及部分常见延伸音。</p>
+    <p id="voicing-note" class="voicing-note" data-en="Common voicings come first. Other shapes are sorted by the number of sounding strings, then by ease of fingering. Shapes use up to four fingers and one barre. Fretted notes may span at most four frets, excluding open strings. An unaltered fifth and some extensions may be omitted." hidden>常用按法优先，其余按发声弦数从多到少排序，同弦数优先易按。最多用四指和一道横按，按弦品号相差最多 4 品，空弦不计。允许省略不影响和弦性质的纯五度及部分常见延伸音。</p>
     <div class="progress-workspace" id="progress-workspace" hidden></div>
     <div class="notice" id="notice" role="status" aria-live="polite"></div>
   </main>
   <dialog id="tuning-dialog" aria-labelledby="tuning-title">
     <form id="tuning-form">
-      <header class="panel-header"><div><h2 id="tuning-title">吉他调弦</h2><p>输入每根空弦的音名和八度，例如 E2、B♭3。</p></div></header>
+      <header class="panel-header"><div><h2 id="tuning-title" data-en="Guitar tuning">吉他调弦</h2><p data-en="Enter a note name and octave for each open string. For example, E2 or B♭3.">输入每根空弦的音名和八度，例如 E2、B♭3。</p></div></header>
       <div class="tuning-grid" id="tuning-fields"></div>
       <p class="form-error" id="tuning-error" role="alert"></p>
-      <label class="field volume-field" for="volume">拨弦音量 <input id="volume" type="range" min="0" max="100" step="1"></label>
-      <div class="dialog-actions"><button type="button" data-action="standard-tuning">恢复标准</button><button type="button" data-action="close-tuning">取消</button><button class="primary" type="submit">应用调弦</button></div>
+      <label class="field volume-field" for="volume"><span data-en="Guitar volume">拨弦音量</span> <input id="volume" type="range" min="0" max="100" step="1"></label>
+      <div class="dialog-actions"><button type="button" data-action="standard-tuning" data-en="Restore standard tuning">恢复标准</button><button type="button" data-action="close-tuning" data-en="Cancel">取消</button><button class="primary" type="submit" data-en="Apply tuning">应用调弦</button></div>
     </form>
   </dialog>
   <dialog id="ai-dialog" aria-labelledby="ai-title">
-    <header class="panel-header"><div><h2 id="ai-title">AI工具帮助详解</h2><p>复制下方内容，发给 ChatGPT 或你常用的 AI 工具。</p></div></header>
-    <label class="field ai-field" for="ai-prompt">发送内容<textarea id="ai-prompt" readonly rows="8"></textarea></label>
+    <header class="panel-header"><div><h2 id="ai-title" data-en="Explain with AI">AI工具帮助详解</h2><p data-en="Copy the text below and send it to ChatGPT or your preferred AI tool.">复制下方内容，发给 ChatGPT 或你常用的 AI 工具。</p></div></header>
+    <label class="field ai-field" for="ai-prompt"><span data-en="Prompt">发送内容</span><textarea id="ai-prompt" readonly rows="8"></textarea></label>
     <p id="ai-copy-status" class="ai-field status-text" role="status"></p>
-    <div class="dialog-actions"><button type="button" data-action="close-ai">关闭</button><button type="button" data-action="copy-ai-content">复制内容</button><button class="primary" type="button" data-action="copy-ai">复制并打开 ChatGPT</button></div>
+    <div class="dialog-actions"><button type="button" data-action="close-ai" data-en="Close">关闭</button><button type="button" data-action="copy-ai-content" data-en="Copy prompt">复制内容</button><button class="primary" type="button" data-action="copy-ai" data-en="Copy and open ChatGPT">复制并打开 ChatGPT</button></div>
   </dialog>
-  <noscript><div class="frame">吉他指板和和弦分析需要在浏览器中启用 JavaScript。</div></noscript>
+  <noscript><div class="frame">吉他指板和和弦分析需要在浏览器中启用 JavaScript。 <span lang="en">Enable JavaScript to use the guitar fretboard and chord analysis.</span></div></noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

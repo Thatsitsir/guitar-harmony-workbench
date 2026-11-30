@@ -1,5 +1,6 @@
 import { modes, standardTuning, type Key } from './theory.ts';
 import { meters, rhythmOf, type Meter } from './practice.ts';
+import type { Language } from './i18n.ts';
 import type { Frets } from './voicings.ts';
 
 export interface ProgressEntry {
@@ -9,6 +10,7 @@ export interface ProgressEntry {
   tuning: number[] | null;
 }
 export interface WorkbenchState {
+  language: Language;
   tuning: number[];
   picked: Frets;
   keyTonic: string | null;
@@ -24,6 +26,7 @@ export interface WorkbenchState {
 
 const storageKey = 'guitar-harmony-workbench:v1';
 const defaults: WorkbenchState = {
+  language: 'zh-CN',
   tuning: [...standardTuning],
   picked: [null, null, null, null, null, null],
   keyTonic: null,
@@ -49,6 +52,7 @@ export function loadState(): WorkbenchState {
     if (!stored || typeof stored !== 'object') return structuredClone(defaults);
     const { key, lockKey, recognitionTonic, recognitionMode, ...current } = stored;
     const state = { ...structuredClone(defaults), ...current };
+    if (state.language !== 'en') state.language = defaults.language;
     if (!isTuning(state.tuning)) state.tuning = [...standardTuning];
     state.picked = [...defaults.picked];
     state.selection = [];

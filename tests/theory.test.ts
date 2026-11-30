@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyzeChord, analyzeProgression, localChanges, rankKeyCandidates, roman, sharedTones } from '../src/harmony.ts';
+import { setLanguage } from '../src/i18n.ts';
 import { progressionPrompt, summarizeProgression } from '../src/progression-detail.ts';
 import { catalog, chordAtDegree, chroma, frettedNotes, identify, makeChord, modes, parseChord, pitchMask, scaleNotes, standardTuning } from '../src/theory.ts';
 import { fingering, representativeFingering, searchVoicings } from '../src/voicings.ts';
@@ -102,6 +103,27 @@ test('progression summary and AI handoff use the same key evidence and outside n
   const prompt = progressionPrompt(chords, selected, alternatives, true);
   assert.match(prompt, /D♭7 \[D♭、F、A♭、C♭\]/u);
   assert.match(prompt, /我指定的调性：C 大调/u);
+});
+
+test('switching languages translates the analysis and AI prompt while preserving ranked keys', () => {
+  const chords = ['Dm7', 'Db7', 'Cmaj7'].map(named);
+  const signature = (results: ReturnType<typeof analyzeProgression>) => results.map(({ key, score, readings }) => ({
+    key, score, degrees: readings.map(({ degree }) => degree),
+  }));
+  const chinese = analyzeProgression(chords, C);
+  setLanguage('en');
+  try {
+    const english = analyzeProgression(chords, C);
+    assert.deepEqual(signature(english), signature(chinese));
+    const summary = summarizeProgression(chords, english[0], english, true);
+    assert.equal(summary.key, 'C Major');
+    assert.equal(summary.departures[0]?.role, 'Tritone substitution');
+    const prompt = progressionPrompt(chords, english[0], english, true);
+    assert.match(prompt, /Key I specified: C Major/u);
+    assert.doesNotMatch(prompt, /\p{Script=Han}/u);
+  } finally {
+    setLanguage('zh-CN');
+  }
 });
 
 test('optimized search equals brute force across a small fret range', () => {

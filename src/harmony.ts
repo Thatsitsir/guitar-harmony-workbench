@@ -1,3 +1,4 @@
+import { t } from './i18n.ts';
 import { Note, Interval } from 'tonal';
 import { ascii, bit, chroma, keyLabel, majorSteps, modeOf, modes, pitch, pitchMask, pitchNames, pretty, scaleNotes, spellTone, type Chord, type Key } from './theory.ts';
 
@@ -56,13 +57,13 @@ export function roman(chord: Chord, key: Key) {
 
 function basicRole(chord: Chord, context: Context) {
   const relative = chroma(chord.rootPc - context.tonic);
-  if (relative === 0) return '主和弦';
-  if (chroma(context.tonic - chord.rootPc) === 5 && canActAsDominant(chord)) return '属和弦';
-  if (chroma(context.tonic - chord.rootPc) === 1 && isDiminished(chord)) return '导音和弦';
+  if (relative === 0) return t('主和弦', 'Tonic chord');
+  if (chroma(context.tonic - chord.rootPc) === 5 && canActAsDominant(chord)) return t('属和弦', 'Dominant chord');
+  if (chroma(context.tonic - chord.rootPc) === 1 && isDiminished(chord)) return t('导音和弦', 'Leading-tone chord');
   if (context.key.mode === 'major' || context.key.mode.includes('minor')) {
-    if (relative === 2 || relative === 5) return '下属区域';
+    if (relative === 2 || relative === 5) return t('下属区域', 'Predominant area');
   }
-  return '调内色彩';
+  return t('调内色彩', 'Diatonic color');
 }
 
 function appliedLabel(chord: Chord, target: Chord, context: Context, diminished: boolean) {
@@ -91,46 +92,46 @@ function reading(chord: Chord, context: Context, next?: Chord): HarmonicReading 
     !(chord.mask & ~pitchMask([0, 2, 3, 5, 7, 8, 11].map((step) => context.tonic + step)));
 
   if (ordinaryMinorDominant) {
-    return { degree, outside, kind: 'minor-dominant', directed: next?.rootPc === context.tonic, role: '小调属功能',
-      explanation: '使用和声小调的升七级导音，产生回到主音的倾向。' };
+    return { degree, outside, kind: 'minor-dominant', directed: next?.rootPc === context.tonic, role: t('小调属功能', 'Minor-key dominant'),
+      explanation: t('使用和声小调的升七级导音，产生回到主音的倾向。', 'The raised seventh from harmonic minor acts as a leading tone back to the tonic.') };
   }
   if (next && !diatonic && targetInKey && !isDiminished(next) && next.rootPc !== context.tonic && (resolvesDominant || resolvesLeading)) {
     return { degree: appliedLabel(chord, next, context, resolvesLeading), outside, kind: 'applied', directed: true,
-      role: resolvesLeading ? '副导和弦' : '副属和弦',
-      explanation: chord.symbol + ' 解决到 ' + next.symbol + '，暂时把 ' + spellTone(next, next.rootPc) + ' 当作局部主音。' };
+      role: resolvesLeading ? t('副导和弦', 'Secondary leading-tone chord') : t('副属和弦', 'Secondary dominant'),
+      explanation: chord.symbol + t(' 解决到 ', ' resolves to ') + next.symbol + t('，暂时把 ', ', temporarily treating ') + spellTone(next, next.rootPc) + t(' 当作局部主音。', ' as a local tonic.') };
   }
   if (next && targetInKey && isDominant(chord) && targetStep === 11 && isStable(next)) {
     const targetDegree = roman(next, context.key).match(/^[♭♯]*[IViv]+/)?.[0] ?? 'I';
     return { degree: 'subV' + pretty(chord.formula.suffix) + (next.rootPc === context.tonic ? '' : '/' + targetDegree),
-      outside, kind: 'tritone', directed: true, role: '三全音替代',
-      explanation: chord.symbol + ' 与 ' + pitchNames[chroma(next.rootPc + 7)] + '7 共享三全音导向音，根音下行半音到 ' + next.symbol + '。' };
+      outside, kind: 'tritone', directed: true, role: t('三全音替代', 'Tritone substitution'),
+      explanation: chord.symbol + t(' 与 ', ' and ') + pitchNames[chroma(next.rootPc + 7)] + t('7 共享三全音导向音，根音下行半音到 ', '7 share the tritone guide tones. The root descends a semitone to ') + next.symbol + t('。', '.') };
   }
   if (next && next.rootPc === context.tonic && (resolvesDominant || resolvesLeading)) {
-    return { degree, outside, kind: diatonic ? 'diatonic' : 'chromatic', directed: true, role: '属功能',
-      explanation: chord.symbol + ' 含有指向主音的导向音，进行落到 ' + next.symbol + '。' };
+    return { degree, outside, kind: diatonic ? 'diatonic' : 'chromatic', directed: true, role: t('属功能', 'Dominant function'),
+      explanation: chord.symbol + t(' 含有指向主音的导向音，进行落到 ', ' contains tones that lead to the tonic, and the progression resolves to ') + next.symbol + t('。', '.') };
   }
   if (diatonic) return { degree, outside, kind: 'diatonic', directed: false, role: basicRole(chord, context),
-    explanation: outside.length ? '和弦结构在调内，斜线低音来自调外。' : '和弦音都在当前调式内。' };
+    explanation: outside.length ? t('和弦结构在调内，斜线低音来自调外。', 'The chord tones are diatonic, and the slash bass is outside the key.') : t('和弦音都在当前调式内。', 'All chord tones belong to the current mode.') };
   const implied: string[] = [];
   const mapped = (pc: number) => pitchNames[chroma(pc)];
   if (canActAsDominant(chord) && (isDominant(chord) || relative !== 0)) {
     const target = chroma(chord.rootPc + 5);
-    if (context.pcs.includes(target)) implied.push('可能指向 ' + mapped(target) + ' 的属功能');
+    if (context.pcs.includes(target)) implied.push(t('可能指向 ', 'May act as a ') + mapped(target) + t(' 的属功能', ' dominant'));
   }
   if (isDiminished(chord) && context.pcs.includes(chroma(chord.rootPc + 1))) {
-    implied.push('可能指向 ' + mapped(chord.rootPc + 1) + ' 的副导功能');
+    implied.push(t('可能指向 ', 'May act as a ') + mapped(chord.rootPc + 1) + t(' 的副导功能', ' leading-tone chord'));
   }
   if (isDominant(chord) && context.pcs.includes(chroma(chord.rootPc - 1))) {
-    implied.push('可能是到 ' + mapped(chord.rootPc - 1) + ' 的三全音替代');
+    implied.push(t('可能是到 ', 'May be a ') + mapped(chord.rootPc - 1) + t(' 的三全音替代', ' tritone substitution'));
   }
   const mixture = context.borrowed.filter(({ pcs }) => (chord.mask & ~pcs) === 0);
   if (mixture.length) {
-    return { degree, outside, kind: 'mixture', directed: false, role: '调式借用候选',
-      explanation: '与同主音的 ' + mixture.slice(0, 4).map(({ mode }) => modeOf(mode).label.split(' / ')[0]).join('、') + ' 相容。' +
-        (implied.length ? implied.join('，') + '，可结合后续和弦判断。' : '') };
+    return { degree, outside, kind: 'mixture', directed: false, role: t('调式借用候选', 'Possible modal borrowing'),
+      explanation: t('与同主音的 ', 'Fits the following parallel modes: ') + mixture.slice(0, 4).map(({ mode }) => modeOf(mode).label).join(t('、', ', ')) + t(' 相容。', '.') +
+        (implied.length ? ' ' + implied.join(t('，', '. ')) + t('，可结合后续和弦判断。', '. The following chords help distinguish the possibilities.') : '') };
   }
-  return { degree, outside, kind: 'chromatic', directed: false, role: '调外和声',
-    explanation: implied.length ? implied.join('，') + '，可结合后续和弦判断。' : '当前音组含调外音，来源取决于旋律及前后和弦。' };
+  return { degree, outside, kind: 'chromatic', directed: false, role: t('调外和声', 'Chromatic harmony'),
+    explanation: implied.length ? implied.join(t('，', '. ')) + t('，可结合后续和弦判断。', '. The following chords help distinguish the possibilities.') : t('当前音组含调外音，来源取决于旋律及前后和弦。', 'This sonority contains out-of-key notes. The melody and surrounding chords help explain its source.') };
 }
 
 export function analyzeChord(chord: Chord, key: Key, next?: Chord) {
@@ -175,10 +176,12 @@ function keyResult(chords: Chord[], context: Context): KeyResult {
       score += 3;
       const subdominant = isDiminished(earlier) ? (has(earlier, '7m') ? 'iiø7' : 'ii°') : 'ii';
       const label = subdominant + '–V–' + (isMinor(chord) ? 'i' : 'I');
-      patterns.push(earlier.symbol + ' → ' + chords[index - 1].symbol + ' → ' + chord.symbol + ' 构成' +
-        (previous.kind === 'tritone' ? '带三全音替代的 ' : ' ') + label + '。');
+      const progression = earlier.symbol + ' → ' + chords[index - 1].symbol + ' → ' + chord.symbol;
+      patterns.push(previous.kind === 'tritone' ?
+        t(`${progression} 构成带三全音替代的 ${label}。`, `${progression} is a ${label} with a tritone substitution.`) :
+        t(`${progression} 构成 ${label}。`, `${progression} is a ${label}.`));
     } else {
-      patterns.push(chords[index - 1].symbol + ' → ' + chord.symbol + ' 出现属功能到主和弦的解决。');
+      patterns.push(chords[index - 1].symbol + ' → ' + chord.symbol + t(' 出现属功能到主和弦的解决。', ' shows a dominant-to-tonic resolution.'));
     }
   }
   return { key: context.key, score, readings, patterns: [...new Set(patterns)] };
@@ -206,8 +209,9 @@ export function localChanges(chords: Chord[], main: Key) {
     if (!supporting.every((chord) => reading(chord, context).kind === 'diatonic' || reading(chord, context).kind === 'minor-dominant')) continue;
     if (!supporting.some((chord) => chord.rootPc === tonic) || !supporting.some((chord) => chord.rootPc !== tonic)) continue;
     if (supporting.every((chord) => analyzeChord(chord, main).kind === 'diatonic')) continue;
-    messages.push('第 ' + (index + 1) + ' 个和弦落到 ' + keyLabel(key) + '，后续的 ' +
-      supporting.map((chord) => chord.symbol).join('、') + ' 继续支持这个中心，可考虑局部转调。');
+    const followers = supporting.map((chord) => chord.symbol).join(t('、', ', '));
+    messages.push(t(`第 ${index + 1} 个和弦落到 ${keyLabel(key)}，后续的 ${followers} 继续支持这个中心，可考虑局部转调。`,
+      `Chord ${index + 1} arrives in ${keyLabel(key)}. The following harmony (${followers}) supports that center, suggesting a local modulation.`));
   }
   return [...new Set(messages)];
 }

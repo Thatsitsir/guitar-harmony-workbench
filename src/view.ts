@@ -1,4 +1,5 @@
-import { chroma, noteName, pitch, pitchNames, scaleNotes, spellTone, type Candidate, type Chord } from './theory.ts';
+import { t } from './i18n.ts';
+import { chroma, matchLabel, noteName, pitch, pitchNames, scaleNotes, spellTone, type Candidate, type Chord } from './theory.ts';
 import { analyzeChord } from './harmony.ts';
 import { movableNumber } from './practice.ts';
 import type { Frets, Voicing } from './voicings.ts';
@@ -25,6 +26,8 @@ export function button(action: string, text: string, config: { value?: string | 
 const fretNumbers = Array.from({ length: 25 }, (_, n) => n);
 const stringIndexes = [5, 4, 3, 2, 1, 0];
 const inlays = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
+export const stringLabel = (index: number) => t(`${6 - index} 弦`, `String ${6 - index}`);
+const fretLabel = (fret: number) => fret === 0 ? t('空弦', 'Open string') : t(`${fret} 品`, `Fret ${fret}`);
 
 interface BoardOptions {
   tuning: number[];
@@ -50,10 +53,10 @@ export function fretboard({ tuning, picked, chord, edit, overlay, key, solfege, 
     labels.set(name, value);
     return value;
   }
-  const columnLabels = '<div class="fret-row" role="row"><span class="string-label" role="columnheader">弦</span>' +
+  const columnLabels = t('<div class="fret-row" role="row"><span class="string-label" role="columnheader">弦</span>', '<div class="fret-row" role="row"><span class="string-label" role="columnheader">Str.</span>') +
     fretNumbers.map((fret) => '<span class="fret-number' + (inlays.includes(fret) ? ' inlay' : '') +
-      '" role="columnheader" aria-label="' + (fret === 0 ? '空弦' : fret + ' 品') + '"><span aria-hidden="true">' +
-      (fret === 0 ? '空弦' : fret) + '</span></span>').join('') + '</div>';
+      '" role="columnheader" aria-label="' + fretLabel(fret) + '"><span aria-hidden="true">' +
+      (fret === 0 ? t('空弦', 'Open') : fret) + '</span></span>').join('') + '</div>';
   const rows = stringIndexes.map((index) => {
     const parts = fretNumbers.map((fret) => {
       const midi = tuning[index] + fret;
@@ -67,9 +70,9 @@ export function fretboard({ tuning, picked, chord, edit, overlay, key, solfege, 
       const pitchLabel = tone && chord ? spellTone(chord, pc) : pitchNames[pc];
       const display = displayName(midi, pitchLabel);
       const mark = [12, 24].includes(fret) ? index === 4 || index === 2 : inlays.includes(fret) && index === 3;
-      const position = (6 - index) + '弦 ' + (fret ? fret + '品 ' : '空弦 ') + pitchLabel + (Math.floor(midi / 12) - 1);
-      const label = position + (solfege ? '，首调 ' + display : '') + (tone ? ' ' + tone.degree + '音' : '') + (root ? ' 根音' : '') + (lowest ? ' 最低音' : '') + (outside ? ' 调外音' : '') +
-        (edit ? (selected ? '，取消选择' : '，选择此音') : '，试听');
+      const position = stringLabel(index) + t(' ', ', ') + fretLabel(fret) + t(' ', ', ') + pitchLabel + (Math.floor(midi / 12) - 1);
+      const label = position + (solfege ? t('，首调 ', ', scale degree ') + display : '') + (tone ? ' ' + tone.degree + t('音', ' tone') : '') + (root ? t(' 根音', ' root') : '') + (lowest ? t(' 最低音', ' bass') : '') + (outside ? t(' 调外音', ' out of key') : '') +
+        (edit ? (selected ? t('，取消选择', ', deselect') : t('，选择此音', ', select note')) : t('，试听', ', play'));
       const classes = ['fret-cell', selected ? 'is-picked' : '', root ? 'is-root' : '', lowest ? 'is-bass' : '',
         selected && !tone ? 'is-other' : '', visible && !selected ? 'is-overlay' : '', outside && !selected ? 'is-outside' : '', mark ? 'has-inlay' : ''].filter(Boolean);
       return '<button type="button" role="gridcell" class="' + classes.join(' ') + '" data-action="fret" data-string="' + index + '" data-fret="' + fret +
@@ -78,9 +81,9 @@ export function fretboard({ tuning, picked, chord, edit, overlay, key, solfege, 
         (visible ? '<span class="fret-dot" aria-hidden="true">' + escapeHtml(display) + '</span>' : '') + '</button>';
     }).join('');
     return '<div class="fret-row" role="row"><span class="string-label" role="rowheader">' + escapeHtml(noteName(tuning[index])) +
-      '<small>' + (6 - index) + ' 弦</small></span>' + parts + '</div>';
+      '<small>' + stringLabel(index) + '</small></span>' + parts + '</div>';
   });
-  return '<div role="grid" aria-label="六弦吉他指板，按方向键移动">' + columnLabels + rows.join('') + '</div>';
+  return t('<div role="grid" aria-label="六弦吉他指板，按方向键移动">', '<div role="grid" aria-label="Six-string guitar fretboard. Use the arrow keys to move.">') + columnLabels + rows.join('') + '</div>';
 }
 
 export function chordDiagram(frets: Frets) {
@@ -89,14 +92,14 @@ export function chordDiagram(frets: Frets) {
   const base = position <= 1 ? 1 : position;
   const last = pressed.length ? Math.max(...pressed) : base;
   const rows = Math.max(4, last - base + 1);
-  const label = '六弦到一弦 ' + frets.map((fret) => fret === null ? '闷弦' : fret === 0 ? '空弦' : fret + '品').join('、');
+  const label = t('六弦到一弦 ', 'Strings 6 to 1: ') + frets.map((fret) => fret === null ? t('闷弦', 'Muted') : fretLabel(fret)).join(t('、', ', '));
   const head = frets.map((fret) => '<span>' + (fret === null ? '×' : fret === 0 ? '○' : '') + '</span>').join('');
   const cells = Array.from({ length: rows }, (_, index) => {
     const fret = base + index;
     return '<span class="diagram-row">' + frets.map((pressedFret) => '<span>' + (pressedFret === fret ? '<i></i>' : '') + '</span>').join('') + '</span>';
   }).join('');
   return '<span class="chord-diagram" role="img" aria-label="' + escapeHtml(label) + '"><span class="diagram-position" aria-hidden="true">' +
-    (base === 1 ? '' : base + '品') + '</span><span class="diagram-matrix" aria-hidden="true"><span class="diagram-head">' + head +
+    (base === 1 ? '' : t(`${base}品`, `fr. ${base}`)) + '</span><span class="diagram-matrix" aria-hidden="true"><span class="diagram-head">' + head +
     '</span><span class="diagram-neck' + (base === 1 ? ' at-nut' : '') + '">' + cells + '</span></span></span>';
 }
 
@@ -110,9 +113,9 @@ export function scrollPicker(id: string, label: string, choices: { value: string
 }
 
 export function formulaStrip(chord: Chord, played?: number[]) {
-  return '<div class="formula-strip" aria-label="和弦构成">' + chord.tones.map((tone) =>
+  return t('<div class="formula-strip" aria-label="和弦构成">', '<div class="formula-strip" aria-label="Chord tones">') + chord.tones.map((tone) =>
     '<span class="formula-tone"><b>' + escapeHtml(tone.degree) + '</b><small>' + escapeHtml(spellTone(chord, tone.pc)) +
-    (played && !played.some((note) => chroma(note) === tone.pc) ? ' 缺' : '') + '</small></span>').join('') + '</div>';
+    (played && !played.some((note) => chroma(note) === tone.pc) ? t(' 缺', ' omitted') : '') + '</small></span>').join('') + '</div>';
 }
 
 export function harmonyDetail(chord: Chord, key: Key | null) {
@@ -120,24 +123,24 @@ export function harmonyDetail(chord: Chord, key: Key | null) {
   const item = analyzeChord(chord, key);
   return '<div class="result-rule"><h3>' + escapeHtml(item.degree) + ' · ' + escapeHtml(item.role) +
     '</h3><p class="result-detail">' + escapeHtml(item.explanation) + '</p>' + (item.outside.length ?
-    '<p class="outside-notes">调外音 ' + escapeHtml(item.outside.join('、')) + '</p>' : '') + '</div>';
+    t('<p class="outside-notes">调外音 ', '<p class="outside-notes">Out-of-key notes: ') + escapeHtml(item.outside.join(t('、', ', '))) + '</p>' : '') + '</div>';
 }
 
 export function candidateList(candidates: Candidate[], selected: Candidate, showAll: boolean) {
   const visible = showAll ? candidates : candidates.slice(0, 5);
-  return '<div class="result-rule"><h3>可能的和弦</h3><div class="candidate-list">' +
+  return t('<div class="result-rule"><h3>可能的和弦</h3><div class="candidate-list">', '<div class="result-rule"><h3>Other chord candidates</h3><div class="candidate-list">') +
     visible.map((entry, index) => button('candidate', entry.chord.symbol, { value: index, className: 'candidate-row', pressed: entry === selected })
       .replace('>' + escapeHtml(entry.chord.symbol) + '</button>', '><b>' + escapeHtml(entry.chord.symbol) + '</b><span>' +
-        escapeHtml(entry.match + (index > 0 && candidates[0].score - entry.score <= 5 ? ' · 证据接近' : '')) + '</span></button>')).join('') +
-    '</div>' + (candidates.length > 5 ? button('candidate-more', showAll ? '收起其他候选' : '显示其余 ' + (candidates.length - 5) + ' 个候选', { className: 'result-action quiet' }) : '') + '</div>';
+        escapeHtml(matchLabel(entry.match) + (index > 0 && candidates[0].score - entry.score <= 5 ? t(' · 证据接近', ' · Similar score') : '')) + '</span></button>')).join('') +
+    '</div>' + (candidates.length > 5 ? button('candidate-more', showAll ? t('收起其他候选', 'Show fewer candidates') : t('显示其余 ', 'Show ') + (candidates.length - 5) + t(' 个候选', ' more candidates'), { className: 'result-action quiet' }) : '') + '</div>';
 }
 
 export function voicingList(results: Voicing[], count: number, active: number) {
   return '<div class="voicing-list" id="voicing-list">' + results.slice(0, count).map((result, index) => {
     const fingering = result.frets.map((fret) => fret === null ? '×' : fret).join(' ');
-    const meta = result.position ? result.position + ' 把位' : '空弦';
+    const meta = result.position ? t(`${result.position} 把位`, `Position ${result.position}`) : t('空弦', 'Open');
     return '<button type="button" class="voicing-row" data-action="voicing" data-value="' + index + '" aria-pressed="' +
-      (active === index) + '" aria-label="按法 ' + (index + 1) + '，六弦到一弦 ' + escapeHtml(fingering) + '">' +
+      (active === index) + t('" aria-label="按法 ', '" aria-label="Voicing ') + (index + 1) + t('，六弦到一弦 ', ', strings 6 to 1: ') + escapeHtml(fingering) + '">' +
       chordDiagram(result.frets) + '<span class="diagram-meta">' + escapeHtml(meta) + '</span></button>';
   }).join('') + '</div>';
 }

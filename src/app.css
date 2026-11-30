@@ -79,7 +79,8 @@ p { line-height: 1.58; }
 .brand-mark i:nth-child(3) { margin-left: var(--space-2xs); }
 .masthead-controls, .board-tools, .actions, .row-actions, .dialog-actions, .chips, .jump-group, .context-selects { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .masthead-controls button { font-size: .86rem; white-space: nowrap; }
-.setup-button span { color: var(--color-muted); padding-left: .25rem; }
+#tuning-label { color: var(--color-muted); padding-left: .25rem; }
+.language-button { min-width: 3.8rem; }
 .sound-mark { color: var(--color-accent); margin-right: .35rem; }
 .sound-button[aria-pressed=true] .sound-mark { color: var(--color-muted); }
 .workbench-intro { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
@@ -218,9 +219,10 @@ dialog .form-error, .volume-field { margin: var(--space-xs) var(--space-md); }
   .masthead-inner { min-height: 61px; gap: .35rem; }
   .wordmark { gap: .38rem; font-size: .94rem; }
   .brand-mark { width: 28px; height: 28px; }
-  .masthead-controls { gap: .25rem; flex-wrap: nowrap; }
+  .masthead-controls { gap: .25rem; flex-wrap: nowrap; flex-shrink: 0; }
   .masthead-controls button { padding-inline: .42rem; font-size: .78rem; }
-  .setup-button span { display: none; }
+  #tuning-label { display: none; }
+  .mode-tabs a { white-space: normal; }
   .sound-mark { margin-right: .18rem; }
   .workbench-heading { padding-block: 20px var(--space-md); }
   .workbench-heading p { font-size: .87rem; }
