@@ -1,6 +1,25 @@
-# 吉他乐理工作台
+# 吉他乐理工作台 · Guitar Harmony Workbench
 
-可发声的六弦指板，包含和弦识别、按调内级数或根音与类别探索按法、和声进行分析。进行分析可自动推断调性或指定主音与调式。每次重新打开网页时，指板和进行列表都从空白开始，调弦、音量等偏好保存在当前浏览器。
+[在线使用 · Open the app](https://thatsitsir.github.io/guitar-harmony-workbench/)
+
+面向吉他练习和创作的浏览器工具。用同一块可发声的六弦指板辨认你弹出的和弦、比较不同按法，再把喜欢的和弦放进进行里试听和分析。支持触控、自定义调弦、固定音名和数字首调。
+
+A browser-based tool for guitar practice and songwriting. Use a playable six-string fretboard to identify the chords you play, compare voicings, and listen to and analyze the progressions you build. Supports touch input, custom tunings, fixed note names, and movable scale degrees.
+
+## 功能 · Features
+
+- **识别和弦 · Identify chords**  
+  点选琴弦和品格即可试听，查看最可能的和弦、其他合理候选及每个音的和弦角色。选择主音和调式后，还能查看级数与调外和弦的可能来源。  
+  Tap strings and frets to hear notes and see the most likely chord, plausible alternatives, and each note’s role. Set a tonic and mode to see scale degrees and possible explanations for out-of-key chords.
+- **探索和弦 · Explore voicings**  
+  按调内级数，或按根音和和弦类型选和弦。可按把位、根音弦和转位筛选，查看和弦图以及整个指板上的对应音位。  
+  Choose a chord by its scale degree, or by root and chord type. Filter by fret position, root string, and inversion, then compare chord diagrams and see matching notes across the fretboard.
+- **分析进行 · Analyze progressions**  
+  批量输入和弦名，或从指板加入具体按法。可拖动排序，用自选速度和扫弦节奏试听，比较可能的调性、级数走向，以及借用和弦和副属和弦等常见和声手法。  
+  Enter chord symbols in bulk or add specific voicings from the fretboard. Drag to reorder chords, listen at your chosen tempo and strumming pattern, and compare likely keys, Roman-numeral progressions, and devices such as borrowed chords and secondary dominants.
+
+每次重新打开网页时，指板和进行列表都从空白开始。调弦和音量等偏好保存在当前浏览器。  
+The fretboard and progression start empty when you reopen the page. Preferences such as tuning and volume are saved in your current browser.
 
 ## 本地运行
 
