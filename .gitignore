@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+dist/
+.hallmark/
+.openai/
+.qa/
+outputs/
+*.zip
